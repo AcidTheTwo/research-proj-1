@@ -2,6 +2,21 @@
 RAM address mappings for Pokémon Red (GameBoy International release).
 Provides direct inspection of WRAM and HRAM locations via PyBoy.
 """
+import os
+import json
+
+MAP_DATA_PATH = os.path.join(os.path.dirname(__file__), "map_data.json")
+
+_MAP_REGIONS = {}
+if os.path.exists(MAP_DATA_PATH):
+    with open(MAP_DATA_PATH, "r") as f:
+        data = json.load(f)
+        for region in data.get("regions", []):
+            _MAP_REGIONS[int(region["id"])] = {
+                "name": region["name"],
+                "origin": region["coordinates"], # [X, Y]
+                "tileSize": region["tileSize"]
+            }
 
 # ============================================================================
 # WRAM ADDRESS MAP
@@ -83,14 +98,24 @@ def read_short_be(pyboy, addr: int) -> int:
     return (high << 8) | low
 
 
-def get_player_coords(pyboy):
+def get_global_player_coords(pyboy):
     """
-    Returns (X, Y, Map_ID) tuple representing current spatial coordinates.
+    Returns (global_x, global_y, map_id, map_name) translated via map_data.json.
     """
-    x = pyboy.memory[RAM_PLAYER_X_BLOCK]
-    y = pyboy.memory[RAM_PLAYER_Y_BLOCK]
-    map_id = pyboy.memory[RAM_MAP_NUMBER]
-    return x, y, map_id
+    local_x = pyboy.memory[0xD362]
+    local_y = pyboy.memory[0xD361]
+    map_id = pyboy.memory[0xD35E]
+
+    map_info = _MAP_REGIONS.get(map_id, {
+        "name": f"Unknown ({map_id})",
+        "origin": [0, 0]
+    })
+
+    origin_x, origin_y = map_info["origin"]
+    global_x = origin_x + local_x
+    global_y = origin_y + local_y
+
+    return global_x, global_y, map_id, map_info["name"]
 
 
 def get_badge_count(pyboy) -> int:
