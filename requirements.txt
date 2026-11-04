@@ -1,0 +1,11 @@
+torch>=2.0.0
+torchvision
+gymnasium
+pufferlib
+pyboy
+numpy
+matplotlib
+pandas
+pyyaml
+wandb
+tensorboard
