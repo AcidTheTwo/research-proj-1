@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.gb
+*.sav
+environment/roms/
+data/checkpoints/*.pt
+data/offline_trajectories/
+runs/
+wandb/
+.DS_Store
+.vscode/
+.idea/
