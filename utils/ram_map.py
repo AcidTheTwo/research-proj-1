@@ -14,8 +14,8 @@ if os.path.exists(MAP_DATA_PATH):
         for region in data.get("regions", []):
             _MAP_REGIONS[int(region["id"])] = {
                 "name": region["name"],
-                "origin": region["coordinates"], # [X, Y]
-                "tileSize": region["tileSize"]
+                "origin": region["coordinates"],  # [X, Y]
+                "tileSize": region["tileSize"],
             }
 
 # ============================================================================
@@ -28,7 +28,7 @@ RAM_PLAYER_Y_BLOCK = 0xD361    # Player Y tile block position
 RAM_MAP_NUMBER = 0xD35E        # Current Map ID
 RAM_MAP_TILESET = 0xD367       # Current Map Tileset ID
 RAM_BADGES = 0xD356            # Unlocked Gym Badges (Bitmask)
-RAM_MONEY_BYTES = [0xD347, 0xD348, 0xD349] # 3-byte BCD Money
+RAM_MONEY_BYTES = [0xD347, 0xD348, 0xD349]  # 3-byte BCD Money
 
 # --- Party Data ---
 RAM_PARTY_COUNT = 0xD163       # Number of Pokémon in party (1-6)
@@ -42,8 +42,8 @@ PARTY_MON_SIZE = 0x2C
 OFFSET_HP_CURR = 0x01          # 2 bytes (Big Endian)
 OFFSET_STATUS = 0x04           # 1 byte bitmask (Sleep, Poison, Burn, Freeze, Paralyze)
 OFFSET_TYPES = [0x05, 0x06]    # Type 1 and Type 2
-OFFSET_MOVES = [0x08, 0x09, 0x0A, 0x0B] # 4 Move IDs
-OFFSET_LEVEL = 0x21          # Actual Level byte
+OFFSET_MOVES = [0x08, 0x09, 0x0A, 0x0B]  # 4 Move IDs
+OFFSET_LEVEL = 0x21            # Actual Level byte
 OFFSET_HP_MAX = 0x22           # 2 bytes (Big Endian)
 
 # --- Battle State ---
@@ -61,14 +61,14 @@ RAM_PLAYER_BATTLE_STATUS_3 = 0xD064
 # --- Menu & Input ---
 RAM_MENU_CURSOR_Y = 0xCC24     # Menu Y cursor position
 RAM_MENU_CURSOR_X = 0xCC25     # Menu X cursor position
-RAM_SELECTED_MENU_ITEM = 0xCC26 # Selected index
+RAM_SELECTED_MENU_ITEM = 0xCC26  # Selected index
 RAM_JOYPAD_HELD = 0xFFB4       # Currently held joypad buttons (HRAM)
 
 # --- Event Progression Flags ---
 RAM_EVENT_FLAGS_START = 0xD5A6
 RAM_EVENT_FLAGS_END = 0xD5C5
 RAM_GOT_TOWN_MAP = 0xD5F3
-RAM_OAK_PARCEL_FLAG = 0xD60D    
+RAM_OAK_PARCEL_FLAG = 0xD60D
 
 # --- Static Encounter Flags ---
 RAM_GOT_LAPRAS = 0xD72E
@@ -93,8 +93,8 @@ RAM_GYM_GIOVANNI_DEFEATED = 0xD751
 
 def read_short_be(pyboy, addr: int) -> int:
     """Reads a 2-byte Big-Endian integer from memory."""
-    high = pyboy.memory[addr]
-    low = pyboy.memory[addr + 1]
+    high = pyboy.get_memory_value(addr)
+    low = pyboy.get_memory_value(addr + 1)
     return (high << 8) | low
 
 
@@ -102,13 +102,13 @@ def get_global_player_coords(pyboy):
     """
     Returns (global_x, global_y, map_id, map_name) translated via map_data.json.
     """
-    local_x = pyboy.memory[0xD362]
-    local_y = pyboy.memory[0xD361]
-    map_id = pyboy.memory[0xD35E]
+    local_x = pyboy.get_memory_value(RAM_PLAYER_X_BLOCK)
+    local_y = pyboy.get_memory_value(RAM_PLAYER_Y_BLOCK)
+    map_id = pyboy.get_memory_value(RAM_MAP_NUMBER)
 
     map_info = _MAP_REGIONS.get(map_id, {
         "name": f"Unknown ({map_id})",
-        "origin": [0, 0]
+        "origin": [0, 0],
     })
 
     origin_x, origin_y = map_info["origin"]
@@ -122,7 +122,7 @@ def get_badge_count(pyboy) -> int:
     """
     Parses the gym badge bitmask at 0xD356 and returns total earned badges.
     """
-    badge_byte = pyboy.memory[RAM_BADGES]
+    badge_byte = pyboy.get_memory_value(RAM_BADGES)
     return bin(badge_byte).count('1')
 
 
@@ -130,15 +130,15 @@ def get_party_summary(pyboy) -> dict:
     """
     Extracts structured status data for all active party Pokémon.
     """
-    party_count = min(6, pyboy.memory[RAM_PARTY_COUNT])
+    party_count = min(6, pyboy.get_memory_value(RAM_PARTY_COUNT))
     party_data = []
 
     for i in range(party_count):
         base_addr = RAM_PARTY_MON_1_BASE + (i * PARTY_MON_SIZE)
         curr_hp = read_short_be(pyboy, base_addr + OFFSET_HP_CURR)
         max_hp = read_short_be(pyboy, base_addr + OFFSET_HP_MAX)
-        level = pyboy.memory[base_addr + OFFSET_LEVEL]
-        status = pyboy.memory[base_addr + OFFSET_STATUS]
+        level = pyboy.get_memory_value(base_addr + OFFSET_LEVEL)
+        status = pyboy.get_memory_value(base_addr + OFFSET_STATUS)
 
         party_data.append({
             "slot": i + 1,
@@ -146,12 +146,12 @@ def get_party_summary(pyboy) -> dict:
             "curr_hp": curr_hp,
             "max_hp": max_hp,
             "fainted": curr_hp == 0,
-            "status_code": status
+            "status_code": status,
         })
 
     return {
         "count": party_count,
-        "party": party_data
+        "party": party_data,
     }
 
 
@@ -159,7 +159,7 @@ def is_in_battle(pyboy) -> bool:
     """
     Returns True if the player is currently engaged in a battle sequence.
     """
-    battle_type = pyboy.memory[RAM_BATTLE_TYPE]
+    battle_type = pyboy.get_memory_value(RAM_BATTLE_TYPE)
     return battle_type != 0
 
 
@@ -168,8 +168,8 @@ def get_event_milestone_flags(pyboy) -> dict:
     Checks key event flags in WRAM to track progression milestones.
     """
     return {
-        "has_oak_parcel": pyboy.memory[RAM_OAK_PARCEL_FLAG] != 0,
-        "brock_defeated": pyboy.memory[RAM_GYM_BROCK_DEFEATED] != 0,
-        "misty_defeated": pyboy.memory[RAM_GYM_MISTY_DEFEATED] != 0,
-        "surge_defeated": pyboy.memory[RAM_GYM_SURGE_DEFEATED] != 0,
+        "has_oak_parcel": pyboy.get_memory_value(RAM_OAK_PARCEL_FLAG) != 0,
+        "brock_defeated": pyboy.get_memory_value(RAM_GYM_BROCK_DEFEATED) != 0,
+        "misty_defeated": pyboy.get_memory_value(RAM_GYM_MISTY_DEFEATED) != 0,
+        "surge_defeated": pyboy.get_memory_value(RAM_GYM_SURGE_DEFEATED) != 0,
     }
