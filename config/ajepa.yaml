@@ -3,8 +3,8 @@ rom_path: "pokemon_red.gb"
 max_episode_steps: 20480
 
 # Hardware-scaled rollout (6 GB VRAM / 24 GB RAM)
-total_timesteps: 2048
-num_envs: 14
+total_timesteps: 10000000
+num_envs: 12
 num_steps: 128
 bptt_horizon: 16
 num_minibatches: 4
