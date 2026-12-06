@@ -9,7 +9,7 @@ class ActionConditionedPredictor(nn.Module):
     and discrete control action a_t via residual prediction:
         ẑ_{t+1} = z_t + Δz_t
     """
-    def __init__(self, latent_dim=128, num_actions=7, action_embed_dim=32, hidden_dim=512):
+    def __init__(self, latent_dim=256, num_actions=8, action_embed_dim=32, hidden_dim=512):
         super().__init__()
         
         # 1. Action Lookup Table: Maps discrete action int -> 32-d continuous vector
@@ -36,6 +36,10 @@ class ActionConditionedPredictor(nn.Module):
         """
         Forward pass executing latent transition prediction.
         """
+        
+        if action.ndim > 1: action = action.squeeze(-1)
+        action = action.long()
+        
         # Lookup action embedding -> (Batch, action_embed_dim)
         a_emb = self.action_embedding(action)
         

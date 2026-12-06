@@ -6,21 +6,24 @@ class VisualContextEncoder(nn.Module):
     """
     Encodes 144x160 native GameBoy observation frames (x_t) into a compact 128-d latent representation (z_t).
     """
-    def __init__(self, in_channels=4, latent_dim=128):
+    def __init__(self, in_channels=4, latent_dim=256):
         super().__init__()
         
         self.encoder = nn.Sequential(
-            nn.Conv2d(in_channels, 32, kernel_size=8, stride=4), # -> (B, 32, 35, 39)
+            nn.Conv2d(in_channels, 32, kernel_size=8, stride=4),
             nn.ReLU(),
-            nn.Conv2d(32, 64, kernel_size=4, stride=2),          # -> (B, 64, 16, 18)
+            nn.Conv2d(32, 64, kernel_size=4, stride=2),
             nn.ReLU(),
-            nn.Conv2d(64, 64, kernel_size=2, stride=1),          # -> (B, 64, 15, 17)
+            nn.Conv2d(64, 64, kernel_size=3, stride=1), 
             nn.ReLU(),
-            nn.Flatten(),                                        # -> (B, 64 * 15 * 17 = 16320)
-            nn.Linear(64 * 15 * 17, latent_dim)                  # -> (B, latent_dim)
+            nn.Flatten(),
+            nn.Linear(64 * 5 * 6, latent_dim),
+            nn.LayerNorm(latent_dim)
         )
 
     def forward(self, x):
+        if x.shape[-1] == 4:
+            x = x.permute(0, 3, 1, 2)
         if x.dtype == torch.uint8:
             x = x.float() / 255.0
         return self.encoder(x)
