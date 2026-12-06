@@ -13,3 +13,7 @@ wandb/
 .vscode/
 .idea/
 experiments/
+checkpoints/
+logs/
+videos/
+csv/

@@ -1,0 +1,39 @@
+seed: 1
+rom_path: "pokemon_red.gb"
+max_episode_steps: 20480
+
+# Hardware-scaled rollout (6 GB VRAM / 24 GB RAM)
+total_timesteps: 2048
+num_envs: 14
+num_steps: 128
+bptt_horizon: 16
+num_minibatches: 4
+update_epochs: 3
+
+# PPO hyperparameters (matching PufferLib)
+learning_rate: 0.00015
+gamma: 0.998
+gae_lambda: 0.95
+clip_coef: 0.1
+vf_clip_coef: 0.1
+ent_coef: 0.01
+vf_coef: 0.5
+max_grad_norm: 0.5
+
+# AC-JEPA architecture & loss weights
+in_channels: 4
+latent_dim: 256
+num_actions: 8
+action_embed_dim: 32
+predictor_hidden_dim: 512
+lstm_hidden_size: 576
+ema_decay: 0.995
+jepa_loss_coef: 0.1
+vicreg_var_coef: 1.0
+vicreg_cov_coef: 0.04
+intrinsic_reward_coef: 0.0
+
+# Logging
+log_dir: "logs/ajepa"
+use_wandb: false
+wandb_project: "pokegym-ajepa"

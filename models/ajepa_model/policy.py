@@ -15,14 +15,14 @@ class AJEPAPolicy(nn.Module):
         self.lstm = nn.LSTM(input_size=latent_dim, hidden_size=lstm_hidden_size, num_layers=1)
         for name, param in self.lstm.named_parameters():
             if "bias" in name: nn.init.constant_(param, 0.0)
-            elif "weight" in name: nn.init.orthogonal_(param, gain=1.0)
+            elif "weight" in name: nn.init.orthogonal_(param, gain=1.0) # type: ignore[arg-type]
         
         self.actor = nn.Linear(lstm_hidden_size, num_actions)
-        nn.init.orthogonal_(self.actor.weight, gain=0.01)
+        nn.init.orthogonal_(self.actor.weight, gain=0.01) # type: ignore[arg-type]
         nn.init.constant_(self.actor.bias, 0.0)
         
         self.critic = nn.Linear(lstm_hidden_size, 1)
-        nn.init.orthogonal_(self.critic.weight, gain=1.0)
+        nn.init.orthogonal_(self.critic.weight, gain=1.0) # type: ignore[arg-type]
         nn.init.constant_(self.critic.bias, 0.0)
         
     def get_action_and_value(self, obs, lstm_state, action=None, done=None):
