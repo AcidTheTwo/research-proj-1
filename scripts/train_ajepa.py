@@ -1,3 +1,4 @@
+import argparse
 import time
 import random
 from pathlib import Path
@@ -20,6 +21,10 @@ def make_env(rom_path, max_episode_steps, seed):
 if __name__ == "__main__":
     import torch
     from models.ajepa_model.policy import AJEPAPolicy
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--resume", type=str, default=None)
+    args = parser.parse_args()
 
     with open("config/ajepa.yaml", "r") as f:
         cfg = yaml.safe_load(f)
@@ -44,6 +49,20 @@ if __name__ == "__main__":
         ema_decay=cfg["ema_decay"],
     ).to(device)
     optimizer = torch.optim.Adam(policy.parameters(), lr=cfg["learning_rate"], eps=1e-5)
+
+    S = cfg["num_steps"]
+    N = cfg["num_envs"]
+    global_step = 0
+    start_update = 1
+
+    if args.resume:
+        ckpt = torch.load(args.resume, map_location=device, weights_only=False)
+        policy.load_state_dict(ckpt["policy_state_dict"])
+        optimizer.load_state_dict(ckpt["optimizer_state_dict"])
+        global_step = int(ckpt["global_step"])
+        start_update = (global_step // (S * N)) + 1
+        print(f"Resumed from {args.resume} at step {global_step:,} (update {start_update})")
+
     logger = ExperimentLogger(
         log_dir=cfg["log_dir"],
         config=cfg,
@@ -51,12 +70,11 @@ if __name__ == "__main__":
         wandb_project=cfg["wandb_project"],
     )
 
-    S = cfg["num_steps"]
-    N = cfg["num_envs"]
     obs_buf = torch.zeros((S + 1, N, 72, 80, 4), dtype=torch.uint8)
     actions_buf = torch.zeros((S, N), dtype=torch.long)
     logprobs_buf = torch.zeros((S, N), dtype=torch.float32)
     rewards_buf = torch.zeros((S, N), dtype=torch.float32)
+    ext_rewards_buf = torch.zeros((S, N), dtype=torch.float32)
     dones_buf = torch.zeros((S + 1, N), dtype=torch.float32)
     values_buf = torch.zeros((S, N), dtype=torch.float32)
 
@@ -66,19 +84,20 @@ if __name__ == "__main__":
     lstm_state = policy.get_initial_lstm_state(N, device)
 
     num_updates = cfg["total_timesteps"] // (S * N)
-    global_step = 0
     envs_per_mb = max(1, N // cfg["num_minibatches"])
+    intr_coef = float(cfg.get("intrinsic_reward_coef", 0.0))
     ckpt_dir = Path("checkpoints")
     ckpt_dir.mkdir(parents=True, exist_ok=True)
 
     try:
-        for update in range(1, num_updates + 1):
+        for update in range(start_update, num_updates + 1):
             initial_lstm_state = (lstm_state[0].clone(), lstm_state[1].clone())
             update_start = time.time()
 
             with torch.no_grad():
                 ep_returns = []
                 latest_coords = []
+                intr_rewards_sum = 0.0
                 for t in range(S):
                     global_step += N
                     obs_t = obs_buf[t].to(device)
@@ -93,8 +112,20 @@ if __name__ == "__main__":
                     next_obs, reward, terminated, truncated, infos = envs.step(action.cpu().numpy())
                     done_next = np.logical_or(terminated, truncated)
                     obs_buf[t + 1] = torch.from_numpy(next_obs)
-                    rewards_buf[t] = torch.from_numpy(reward).float()
+                    ext_rew = torch.from_numpy(reward).float()
+                    ext_rewards_buf[t] = ext_rew
                     dones_buf[t + 1] = torch.from_numpy(done_next).float()
+
+                    if intr_coef > 0.0:
+                        _, z_hat_next, z_target_next = policy.compute_jepa_latents(
+                            obs_t, action, obs_buf[t + 1].to(device)
+                        )
+                        intr_err = ((z_hat_next - z_target_next) ** 2).mean(dim=-1).cpu()
+                        intr_rew = torch.clamp(intr_err, 0.0, 2.0) * (1.0 - dones_buf[t + 1]) * intr_coef
+                        rewards_buf[t] = ext_rew + intr_rew
+                        intr_rewards_sum += float(intr_rew.mean().item())
+                    else:
+                        rewards_buf[t] = ext_rew
 
                     if "metrics" in infos:
                         latest_coords = infos["metrics"]["visited_coords"]
@@ -102,9 +133,15 @@ if __name__ == "__main__":
                             if is_done:
                                 ep_returns.append(float(infos["metrics"]["episode_reward"][i]))
                         if "milestones" in infos["metrics"]:
-                            for m_dict in infos["metrics"]["milestones"]:
-                                if isinstance(m_dict, dict) and m_dict:
-                                    logger.check_and_log_milestones(global_step=global_step, env_milestones=m_dict)
+                            m_batch = infos["metrics"]["milestones"]
+                            for name in m_batch:
+                                if name.startswith("_"):
+                                    continue
+                                mask = m_batch.get(f"_{name}")
+                                if mask is not None and np.any(mask):
+                                    logger.check_and_log_milestones(
+                                        global_step=global_step, env_milestones={name: True}
+                                    )
 
                 _, _, _, next_value, _ = policy.get_action_and_value(
                     obs_buf[S].to(device), lstm_state, done=dones_buf[S].to(device)
@@ -197,14 +234,16 @@ if __name__ == "__main__":
             elapsed = time.time() - update_start
             steps_per_sec = (S * N) / max(elapsed, 1e-6)
             peak_vram_mb = torch.cuda.max_memory_allocated() / 1e6 if device.type == "cuda" else 0.0
-            mean_ret = float(np.mean(ep_returns)) if ep_returns else float(rewards_buf.sum(0).mean().item())
+            mean_ret = float(np.mean(ep_returns)) if ep_returns else float(ext_rewards_buf.sum(0).mean().item())
             mean_coords = float(np.mean(latest_coords)) if len(latest_coords) > 0 else 0.0
 
             metrics = {
                 "steps_per_sec": round(steps_per_sec, 1),
                 "peak_vram_mb": round(peak_vram_mb, 1),
                 "episodic_return": round(mean_ret, 3),
+                "intrinsic_reward": round(intr_rewards_sum, 4),
                 "visited_coords": round(mean_coords, 1),
+                "policy_entropy": round(entropy_loss.item(), 4),
                 "ppo_loss": round(ppo_loss.item(), 4),
                 "pred_loss": round(pred_loss.item(), 4),
                 "var_loss": round(var_loss.item(), 4),

@@ -1,0 +1,8 @@
+checkpoint,global_step,mean_return,mean_visited_coords,max_badges,milestones,eval_steps_per_sec,peak_vram_mb
+ajepa_step_768000.pt,768000,194.108,368.7,0,has_oak_parcel,63.3,79.9
+ajepa_step_1536000.pt,1536000,157.253,65.7,0,has_oak_parcel,74.2,79.9
+ajepa_step_2304000.pt,2304000,164.373,121.3,0,has_oak_parcel,64.2,79.9
+ajepa_step_3072000.pt,3072000,158.0,75.0,0,has_oak_parcel,63.5,79.9
+ajepa_step_3840000.pt,3840000,152.987,12.3,0,has_oak_parcel,71.6,79.9
+ajepa_step_4608000.pt,4608000,156.933,61.7,0,has_oak_parcel,89.3,79.9
+ajepa_step_5376000.pt,5376000,172.24,86.3,0,has_oak_parcel,66.7,79.9

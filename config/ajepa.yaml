@@ -16,7 +16,7 @@ gamma: 0.998
 gae_lambda: 0.95
 clip_coef: 0.1
 vf_clip_coef: 0.1
-ent_coef: 0.01
+ent_coef: 0.015
 vf_coef: 0.5
 max_grad_norm: 0.5
 
@@ -31,9 +31,9 @@ ema_decay: 0.995
 jepa_loss_coef: 0.1
 vicreg_var_coef: 1.0
 vicreg_cov_coef: 0.04
-intrinsic_reward_coef: 0.0
+intrinsic_reward_coef: 0.005
 
 # Logging
-log_dir: "logs/ajepa"
+log_dir: "logs/ajepa2"
 use_wandb: false
 wandb_project: "pokegym-ajepa"

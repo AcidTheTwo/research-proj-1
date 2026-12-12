@@ -1,19 +1,27 @@
+# Python & environments
 __pycache__/
 *.pyc
 .venv/
 venv/
+
+# ROMs & emulator saves
 *.gb
 *.sav
 environment/roms/
+
+# Checkpoints, datasets & run outputs
+checkpoints/
 data/checkpoints/*.pt
 data/offline_trajectories/
+experiments/
+logs/
 runs/
 wandb/
-.DS_Store
-.vscode/
-.idea/
-experiments/
-checkpoints/
-logs/
 videos/
 csv/
+*.npy
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
